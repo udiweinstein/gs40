@@ -32,10 +32,49 @@ class MainView: NSView {
 
 	override init(frame frameRect: NSRect) {
 		super.init(frame: frameRect)
+		registerForDraggedTypes([.fileURL])
 	}
 
 	required init?(coder: NSCoder) {
 		super.init(coder: coder)
+		registerForDraggedTypes([.fileURL])
+	}
+
+	// Drag and drop of a disk image (or folder) onto the window: the
+	//  first file goes to drive 1, the next one (or Option held) to
+	//  drive 2.  The slot is chosen by the image type, as on the Pi
+	func dropped_urls(_ sender: NSDraggingInfo) -> [URL] {
+		let opts : [NSPasteboard.ReadingOptionKey : Any] =
+					[.urlReadingFileURLsOnly : true]
+		let objs = sender.draggingPasteboard().readObjects(
+					forClasses: [NSURL.self], options: opts)
+		return (objs as? [URL]) ?? []
+	}
+
+	override func draggingEntered(_ sender: NSDraggingInfo)
+							-> NSDragOperation {
+		return dropped_urls(sender).isEmpty ? [] : .copy
+	}
+
+	override func draggingUpdated(_ sender: NSDraggingInfo)
+							-> NSDragOperation {
+		return dropped_urls(sender).isEmpty ? [] : .copy
+	}
+
+	override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+		let urls = dropped_urls(sender)
+		let alt = (NSEvent.modifierFlags.rawValue & is_option) != 0
+		var did_any = false
+		for (i, url) in urls.enumerated() {
+			let drive2 = (i == 1) || alt
+			if(cfg_drop_disk_image(url.path, drive2 ? 1 : 0) != 0) {
+				did_any = true
+			}
+		}
+		if(did_any) {
+			video_set_x_refresh_needed(kimage_ptr, 1)
+		}
+		return did_any
 	}
 
 	func windowDidResize(_ notification: Notification) {
