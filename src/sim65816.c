@@ -84,7 +84,7 @@ int	g_config_iwm_vbl_count = 0;
 const char g_kegs_version_str[] = "1.33";
 // Version of Udi's KEGS fork (shown in the F4 config title): bump it
 //  when making a new release
-const char g_kegs_fork_version_str[] = "udi-2";
+const char g_kegs_fork_version_str[] = "udi-3";
 extern word32 g_basic_cont_arg;	// UDI: basic_ext.c
 
 dword64	g_last_vbl_dfcyc = 0;
