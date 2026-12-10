@@ -354,6 +354,37 @@ upd_fetch() {
 	curl -fsSL --max-time "$2" -o "$3" "$UPD_BASE/$1"
 }
 
+# The Pi has no battery clock: without a network time it says 1970, and
+# every HTTPS certificate then looks "not yet valid".  Take the time from
+# the Date: header of a plain-HTTP answer from github.com (a wrong time
+# can only make the certificate check fail, never pass a fake one).
+fix_clock() {
+	[ "$(date +%Y)" -ge 2025 ] 2>/dev/null && return 0
+	d=$(curl -sI --max-time 10 http://github.com 2>/dev/null |
+		sed -n 's/^[Dd][Aa][Tt][Ee]: *//p' | tr -d '\r' | head -1)
+	set -- $d		# Thu, 10 Dec 2026 15:23:53 GMT
+	[ -n "$5" ] || return 1
+	case "$3" in
+	Jan) m=01 ;; Feb) m=02 ;; Mar) m=03 ;; Apr) m=04 ;; May) m=05 ;;
+	Jun) m=06 ;; Jul) m=07 ;; Aug) m=08 ;; Sep) m=09 ;; Oct) m=10 ;;
+	Nov) m=11 ;; Dec) m=12 ;; *) return 1 ;;
+	esac
+	case "$2" in ?) dd=0$2 ;; *) dd=$2 ;; esac
+	as_root date -u -s "$4-$m-$dd $5" >/dev/null 2>&1
+}
+
+# What a failed curl (exit code $1) means, in words that fit the F4 menu
+upd_curl_msg() {
+	case "$1" in
+	22) echo "No update files in the latest GitHub release yet" ;;
+	6|7) echo "No internet connection" ;;
+	28) echo "GitHub did not answer in time" ;;
+	35|51|58|59|60|77|83|90|91)
+		echo "Secure connection failed (Pi clock says $(date +%Y))" ;;
+	*) echo "Download failed (curl error $1)" ;;
+	esac
+}
+
 # Reads gs40-update.txt into R_VERSION, R_GEN, R_SHA; 1 if it can't
 upd_manifest() {
 	R_VERSION= R_GEN= R_SHA=
@@ -361,8 +392,11 @@ upd_manifest() {
 		upd_put error "" "curl is missing from this image"
 		return 1
 	fi
-	if ! upd_fetch gs40-update.txt 20 "$STATE/update.txt"; then
-		upd_put error "" "No answer from GitHub (is the network up?)"
+	fix_clock
+	upd_fetch gs40-update.txt 20 "$STATE/update.txt"
+	rc=$?
+	if [ "$rc" -ne 0 ]; then
+		upd_put error "" "$(upd_curl_msg "$rc")"
 		return 1
 	fi
 	R_VERSION=$(sed -n 's/^VERSION=//p' "$STATE/update.txt" | tr -d '\r' | head -1)
@@ -422,9 +456,11 @@ upd_install() {
 	mkdir -p "$UPD_DIR" 2>/dev/null
 	rm -f "$UPD_DIR/gs40.new"
 	upd_put installing "$R_VERSION" "Downloading $R_VERSION..."
-	if ! upd_fetch gs40-pi4-aarch64 300 "$UPD_DIR/gs40.new"; then
+	upd_fetch gs40-pi4-aarch64 300 "$UPD_DIR/gs40.new"
+	rc=$?
+	if [ "$rc" -ne 0 ]; then
 		rm -f "$UPD_DIR/gs40.new"
-		upd_put error "$R_VERSION" "Download failed"
+		upd_put error "$R_VERSION" "$(upd_curl_msg "$rc")"
 		return
 	fi
 	GOT=$(sha256sum "$UPD_DIR/gs40.new" | cut -d' ' -f1)
