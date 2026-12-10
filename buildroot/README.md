@@ -61,6 +61,28 @@ gets its address in the background, so start-up never waits for it.  Its output 
 messages and display status of the last start.  For debugging there is a root login (no password) on
 the serial port (GPIO 14/15, 115200 baud).
 
+## Updating from the F4 menu
+
+**F4 > Software Update** looks at the newest GitHub release of this
+repository (`.../releases/latest/download/gs40-update.txt`):
+
+* **Check for updates** compares its `VERSION` with the running one.
+* **Install update** downloads `gs40-pi4-aarch64`, checks its SHA-256 and
+  saves it as `update/gs40` on the KEGS partition.  `kegs-start` runs that
+  one instead of `/usr/bin/gs40`; if it fails right away it is renamed
+  `gs40.bad` and the one in the image is used again.
+* **Restart GS40** quits and lets init start it again (settings not saved
+  to `config.kegs` are lost).  **Use SD image version** deletes the
+  downloaded gs40 (then restart).
+
+Only the emulator is updated this way.  When the new gs40 needs something
+that is in the image itself (libraries, `kegs-start`, `kegs-net`, kernel,
+the curl/TLS setup), raise the number in `buildroot/IMAGE_GEN` **before**
+tagging the release.  Cards with an older number then show "needs a NEW SD
+IMAGE" and must be re-written; cards with the same number just download
+the emulator.  The release assets are made by `.github/workflows/pi-image.yml`
+(tag `pi-v*`); `releases/latest` must be a release made by it.
+
 ## Files
 
 * `configs/kegs_rpi4_defconfig` – the Buildroot configuration

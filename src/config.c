@@ -371,6 +371,20 @@ Cfg_menu g_cfg_net_menu[] = {
 { "Back to Main Config", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
 { 0, 0, 0, 0, 0 },
 };
+
+// Software update: check GitHub, download a newer gs40 (see netcfg.c)
+Cfg_menu g_cfg_upd_menu[] = {
+{ "Software Update", g_cfg_upd_menu, 0, 0, CFGTYPE_MENU },
+{ "Running version ", (void *)cfg_upd_version, 0, 0, CFGTYPE_FUNC },
+{ "", 0, 0, 0, 0 },
+{ "Check for updates", (void *)cfg_upd_check, 0, 0, CFGTYPE_FUNC },
+{ "Install update  ", (void *)cfg_upd_install, 0, 0, CFGTYPE_FUNC },
+{ "Restart GS40    ", (void *)cfg_upd_restart, 0, 0, CFGTYPE_FUNC },
+{ "Use SD image version", (void *)cfg_upd_revert, 0, 0, CFGTYPE_FUNC },
+{ "", 0, 0, 0, 0 },
+{ "Back to Main Config", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
+{ 0, 0, 0, 0, 0 },
+};
 #endif
 
 Cfg_menu g_cfg_main_menu[] = {
@@ -388,6 +402,7 @@ Cfg_menu g_cfg_main_menu[] = {
 #endif
 #ifdef __linux__
 { "Network Configuration", g_cfg_net_menu, 0, 0, CFGTYPE_MENU },
+{ "Software Update", g_cfg_upd_menu, 0, 0, CFGTYPE_MENU },
 #endif
 { "Auto-update config.kegs,0,Manual,1,Immediately",
 		KNMP(g_config_kegs_auto_update), CFGTYPE_INT },
@@ -4721,9 +4736,20 @@ cfg_draw_menu()
 	menu_line = g_menu_line;
 	if(menuptr == g_cfg_main_menu) {
 		// Title with version and build date ("Compiled: Mmm dd yyyy")
+#ifdef __linux__
+		// Second line: the IP address (instead of a blank line)
+		{
+			char *ipline = cfg_net_ip_line();
+			cfg_printf("%s  v%s %s  (%.11s)\n%s\n", menuptr[0].str,
+				g_kegs_version_str, g_kegs_fork_version_str,
+				&g_compile_time[10], ipline);
+			free(ipline);
+		}
+#else
 		cfg_printf("%s  v%s %s  (%.11s)\n\n", menuptr[0].str,
 			g_kegs_version_str, g_kegs_fork_version_str,
 			&g_compile_time[10]);
+#endif
 	} else {
 		cfg_printf("%s\n\n", menuptr[0].str);
 	}
@@ -4906,7 +4932,18 @@ cfg_control_panel_update1()
 	int	type, key;
 
 #ifdef __linux__
-	if(((g_menuptr == g_cfg_net_menu) ||
+	if(((g_menuptr == 0) || (g_menuptr == g_cfg_main_menu)) &&
+			!g_cfg_edit_ptr && !(g_cfg_slotdrive & 0xfff)) {
+		// The IP address in the title: redraw when it changes
+		static int main_redraw_count = 0;
+		if(++main_redraw_count >= 30) {
+			main_redraw_count = 0;
+			if(cfg_net_ip_changed()) {
+				g_menu_redraw_needed = 1;
+			}
+		}
+	}
+	if(((g_menuptr == g_cfg_net_menu) || (g_menuptr == g_cfg_upd_menu) ||
 			(g_menuptr == g_cfg_video_menu)) && !g_cfg_edit_ptr) {
 		// Network status lines change on their own: redraw about
 		//  twice a second

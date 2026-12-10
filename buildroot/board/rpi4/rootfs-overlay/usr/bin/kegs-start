@@ -173,11 +173,32 @@ done
 ls -l /dev/input /dev/input/by-path > /tmp/kegs-input.txt 2>&1
 
 START=$(date +%s)
+# A gs40 downloaded by F4 > Software Update runs instead of the one in the
+#  image (it is on the FAT partition, so no copy is needed at start-up)
+BIN=/usr/bin/gs40
+UPD=/kegs/update/gs40
+[ -x "$UPD" ] && BIN=$UPD
 # shellcheck disable=SC2086
-/usr/bin/gs40 $KEGS_ARGS > "$LOG" 2>&1
+$BIN $KEGS_ARGS > "$LOG" 2>&1
 RC=$?
-echo "=== KEGS exited with code $RC" >> "$LOG"
+echo "=== KEGS ($BIN) exited with code $RC" >> "$LOG"
 sync
+
+# The downloaded gs40 failed right away: put it aside, so init starts the
+#  one in the image next
+if [ "$BIN" = "$UPD" ] && [ "$RC" -ne 0 ] &&
+		[ $(( $(date +%s) - START )) -lt 15 ]; then
+	mv -f "$UPD" "$UPD.bad"
+	echo "=== $UPD does not run: renamed to gs40.bad" >> "$LOG"
+	sync
+	exit 0
+fi
+
+# Restart from the F4 menu: start again at once
+if [ -f /tmp/kegs-restart ]; then
+	rm -f /tmp/kegs-restart
+	exit 0
+fi
 
 # Stopped right away: wait a little before init starts it again
 if [ $(( $(date +%s) - START )) -lt 15 ]; then

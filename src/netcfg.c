@@ -426,6 +426,277 @@ cfg_net_ip(int get_status)
 	return net_dup(buf);
 }
 
+// ---- F4 "Software Update" menu ------------------------------------------
+// Check GitHub for a newer GS40 and install it, on the SD-card image only
+//  (there, /etc/gs40-image-gen exists).  Like everything here, the work is
+//  done by kegs-net (update-check, update-install, update-remove), which
+//  writes /tmp/kegs-net/update; KEGS only reads that file.  A downloaded
+//  gs40 goes to /kegs/update/gs40, and kegs-start runs it instead of the
+//  one built into the image.  If the release needs a newer image than
+//  this one (IMAGE_GEN), the menu says a full SD image update is needed.
+
+#ifndef UPD_IMAGE_FILE
+#define UPD_IMAGE_FILE	"/etc/gs40-image-gen"
+#define UPD_OVERRIDE	"/kegs/update/gs40"
+#endif
+
+extern const char g_kegs_fork_version_str[];
+extern int g_sdl_quit_requested __attribute__((weak));
+
+char	g_net_ip_shown[200];		// the IP line last drawn
+char	g_upd_state[32];
+char	g_upd_remote[40];
+char	g_upd_msg[160];
+time_t	g_upd_started = 0;
+
+static int
+upd_on_image()
+{
+	return access(UPD_IMAGE_FILE, R_OK) == 0;
+}
+
+// Read /tmp/kegs-net/update (STATE=, REMOTE=, MSG= lines)
+static void
+upd_read()
+{
+	char	line[256];
+	FILE	*f;
+	int	len;
+
+	g_upd_state[0] = 0;
+	g_upd_remote[0] = 0;
+	g_upd_msg[0] = 0;
+	f = fopen(NET_STATE_DIR "/update", "r");
+	if(!f) {
+		return;
+	}
+	while(fgets(line, sizeof(line), f)) {
+		len = (int)strlen(line);
+		while(len && ((line[len-1] == '\n') || (line[len-1] == '\r'))) {
+			line[--len] = 0;
+		}
+		if(!strncmp(line, "STATE=", 6)) {
+			cfg_strncpy(g_upd_state, line + 6, sizeof(g_upd_state));
+		} else if(!strncmp(line, "REMOTE=", 7)) {
+			cfg_strncpy(g_upd_remote, line + 7,
+							sizeof(g_upd_remote));
+		} else if(!strncmp(line, "MSG=", 4)) {
+			cfg_strncpy(g_upd_msg, line + 4, sizeof(g_upd_msg));
+		}
+	}
+	fclose(f);
+}
+
+// A check or install started less than a minute ago is still running
+static int
+upd_busy()
+{
+	upd_read();
+	if(strcmp(g_upd_state, "checking") && strcmp(g_upd_state, "installing")) {
+		return 0;
+	}
+	return (time(0) - g_upd_started) < 60;
+}
+
+// Is the running gs40 the downloaded copy, not the one in the image?
+static int
+upd_running_copy()
+{
+	char	exe[1024];
+	ssize_t	len;
+
+	len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+	if(len <= 0) {
+		return 0;
+	}
+	exe[len] = 0;
+	return strcmp(exe, UPD_OVERRIDE) == 0;
+}
+
+char *
+cfg_upd_version(int get_status)
+{
+	char	buf[160], gen[16];
+	FILE	*f;
+	int	len;
+
+	if(!get_status) {
+		return 0;
+	}
+	gen[0] = 0;
+	f = fopen(UPD_IMAGE_FILE, "r");
+	if(f) {
+		if(!fgets(gen, sizeof(gen), f)) {
+			gen[0] = 0;
+		}
+		fclose(f);
+		len = (int)strlen(gen);
+		while(len && ((gen[len-1] == '\n') || (gen[len-1] == '\r'))) {
+			gen[--len] = 0;
+		}
+	}
+	snprintf(buf, sizeof(buf), "%s%s%s%s", g_kegs_fork_version_str,
+		upd_running_copy() ? " (downloaded update)" : "",
+		gen[0] ? ", SD image " : "", gen);
+	return net_dup(buf);
+}
+
+char *
+cfg_upd_check(int get_status)
+{
+	char	buf[200];
+
+	if(!get_status) {
+		if(!upd_on_image() || upd_busy()) {
+			return 0;
+		}
+		g_upd_started = time(0);
+		unlink(NET_STATE_DIR "/update");
+		net_run("update-check", g_kegs_fork_version_str, 0, 0, 0);
+		return 0;
+	}
+	if(!upd_on_image()) {
+		return net_dup("Only on the SD-card version (Pi OS: pi-update.sh)");
+	}
+	upd_read();
+	if(!g_upd_state[0]) {
+		return net_dup("Press Enter");
+	}
+	if(!strcmp(g_upd_state, "available")) {
+		snprintf(buf, sizeof(buf), "New version %s - see Install update",
+								g_upd_remote);
+		return net_dup(buf);
+	}
+	if(!strcmp(g_upd_state, "full")) {
+		snprintf(buf, sizeof(buf), "%s needs a NEW SD IMAGE (write it from a Mac/PC)",
+								g_upd_remote);
+		return net_dup(buf);
+	}
+	if(!strcmp(g_upd_state, "uptodate")) {
+		snprintf(buf, sizeof(buf), "Up to date (%s)",
+							g_kegs_fork_version_str);
+		return net_dup(buf);
+	}
+	if(!strcmp(g_upd_state, "installing") ||
+				!strcmp(g_upd_state, "installed") ||
+				!strcmp(g_upd_state, "removed")) {
+		return 0;		// Shown on the lines below
+	}
+	return net_dup(g_upd_msg);	// checking, error, ...
+}
+
+char *
+cfg_upd_install(int get_status)
+{
+	char	buf[200];
+
+	if(!upd_on_image()) {
+		return 0;
+	}
+	if(!get_status) {
+		if(upd_busy()) {
+			return 0;
+		}
+		upd_read();
+		if(strcmp(g_upd_state, "available") &&
+				!(!strcmp(g_upd_state, "error") &&
+							g_upd_remote[0])) {
+			return 0;	// Nothing to install: check first
+		}
+		g_upd_started = time(0);
+		net_run("update-install", g_kegs_fork_version_str, 0, 0, 0);
+		return 0;
+	}
+	upd_read();
+	if(!strcmp(g_upd_state, "available")) {
+		snprintf(buf, sizeof(buf), "Press Enter to download %s",
+								g_upd_remote);
+		return net_dup(buf);
+	}
+	if(!strcmp(g_upd_state, "installing") ||
+				!strcmp(g_upd_state, "installed")) {
+		return net_dup(g_upd_msg);
+	}
+	if(!strcmp(g_upd_state, "error") && g_upd_remote[0]) {
+		snprintf(buf, sizeof(buf), "%s (Enter to try again)", g_upd_msg);
+		return net_dup(buf);
+	}
+	return 0;
+}
+
+// Quit GS40; init starts it again (kegs-start), now with the new gs40
+char *
+cfg_upd_restart(int get_status)
+{
+	FILE	*f;
+
+	if(!upd_on_image()) {
+		return 0;
+	}
+	if(get_status) {
+		return net_dup("Press Enter (changes not saved to config.kegs are lost)");
+	}
+	f = fopen("/tmp/kegs-restart", "w");
+	if(f) {
+		fclose(f);
+	}
+	if(&g_sdl_quit_requested) {
+		g_sdl_quit_requested = 1;
+	}
+	return 0;
+}
+
+// Delete the downloaded gs40: the next start uses the one in the image
+char *
+cfg_upd_revert(int get_status)
+{
+	if(!upd_on_image()) {
+		return 0;
+	}
+	if(get_status) {
+		if(access(UPD_OVERRIDE, F_OK) != 0) {
+			upd_read();
+			if(!strcmp(g_upd_state, "removed")) {
+				return net_dup("Done - now choose Restart GS40");
+			}
+			return net_dup("Already using the one in the SD image");
+		}
+		return net_dup("Press Enter, then Restart GS40");
+	}
+	if(access(UPD_OVERRIDE, F_OK) == 0) {
+		net_run("update-remove", 0, 0, 0, 0);
+	}
+	return 0;
+}
+
+// Main menu title line: "IP address: 192.168.1.20 (wlan0)"
+//  (cfg_net_ip() remembers what it showed, so the menu can tell later
+//  whether the IP changed and the line needs drawing again)
+char *
+cfg_net_ip_line(void)
+{
+	char	*ip, *out;
+	char	buf[256];
+
+	ip = cfg_net_ip(1);
+	if(!ip) {
+		return net_dup("");
+	}
+	cfg_strncpy(g_net_ip_shown, g_net_ip, sizeof(g_net_ip_shown));
+	snprintf(buf, sizeof(buf), "IP address: %s", ip);
+	free(ip);
+	out = net_dup(buf);
+	return out;
+}
+
+// 1 if the IP addresses are not the ones last drawn in the main menu
+int
+cfg_net_ip_changed(void)
+{
+	net_update_status();
+	return strcmp(g_net_ip, g_net_ip_shown) != 0;
+}
+
 #endif	/* __linux__ */
 
 #ifdef __linux__

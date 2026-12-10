@@ -19,3 +19,8 @@ rm -f "${TARGET_DIR}/usr/bin/sdlkegs"
 sed -i '/^tty1::/d' "${TARGET_DIR}/etc/inittab"
 sed -i '/GENERIC_SERIAL/a\
 tty1::respawn:/usr/bin/kegs-start' "${TARGET_DIR}/etc/inittab"
+
+# Which generation of image this is (buildroot/IMAGE_GEN).  A gs40 from a
+#  GitHub release says which generation it needs; F4 > Software Update
+#  only installs it when this one is new enough (see README.md)
+cp "$(dirname "$0")/../../IMAGE_GEN" "${TARGET_DIR}/etc/gs40-image-gen"

@@ -16,6 +16,10 @@
 #   kegs-net splash 1|0              Raspberry Pi 4: hide (1) or show (0)
 #                                    the bootloader screen (EEPROM setting
 #                                    DISABLE_HDMI); result in $STATE/eeprom
+#   kegs-net update-check VERSION    SD-card image only: ask GitHub for the
+#                                    latest release; result in $STATE/update
+#   kegs-net update-install VERSION  download the new gs40 into /kegs/update
+#   kegs-net update-remove           go back to the gs40 inside the image
 #   kegs-net boot SSID PASSWORD SMB DIR
 #                                    at KEGS start-up: join Wi-Fi (only
 #                                    without NetworkManager) and start
@@ -314,11 +318,147 @@ splash() {
 	fi
 }
 
+
+# ---- Updates (SD-card image only) ---------------------------------------
+# The latest GitHub release has two files besides the SD image:
+#   gs40-update.txt   VERSION=..  IMAGE_GEN=..  SHA256=..
+#   gs40-pi4-aarch64  the emulator itself
+# A new gs40 is saved as /kegs/update/gs40 on the FAT partition, and
+# kegs-start runs it instead of /usr/bin/gs40.  If the release needs a
+# newer IMAGE_GEN than /etc/gs40-image-gen, the libraries or scripts in
+# the image are too old for it: only a new SD image helps ("full").
+UPD_BASE=${GS40_UPDATE_URL:-https://github.com/udiweinstein/gs40/releases/latest/download}
+UPD_DIR=/kegs/update
+IMAGE_GEN_FILE=/etc/gs40-image-gen
+
+# $STATE/update: STATE=..., REMOTE=..., MSG=... (read by KEGS)
+upd_put() {
+	{
+		echo "STATE=$1"
+		echo "REMOTE=$2"
+		echo "MSG=$3"
+	} | put update
+}
+
+# Newer version?  "udi-3" vs "udi-2": compare the number after the last '-'
+upd_newer() {
+	rn=${1##*-}
+	ln=${2##*-}
+	case "$rn$ln" in
+	*[!0-9]*|"") [ "$1" != "$2" ] ;;
+	*) [ "$rn" -gt "$ln" ] ;;
+	esac
+}
+
+upd_fetch() {
+	curl -fsSL --max-time "$2" -o "$3" "$UPD_BASE/$1"
+}
+
+# Reads gs40-update.txt into R_VERSION, R_GEN, R_SHA; 1 if it can't
+upd_manifest() {
+	R_VERSION= R_GEN= R_SHA=
+	if ! have curl; then
+		upd_put error "" "curl is missing from this image"
+		return 1
+	fi
+	if ! upd_fetch gs40-update.txt 20 "$STATE/update.txt"; then
+		upd_put error "" "No answer from GitHub (is the network up?)"
+		return 1
+	fi
+	R_VERSION=$(sed -n 's/^VERSION=//p' "$STATE/update.txt" | tr -d '\r' | head -1)
+	R_GEN=$(sed -n 's/^IMAGE_GEN=//p' "$STATE/update.txt" | tr -d '\r' | head -1)
+	R_SHA=$(sed -n 's/^SHA256=//p' "$STATE/update.txt" | tr -d '\r' | head -1)
+	case "$R_GEN" in ""|*[!0-9]*) R_GEN= ;; esac
+	if [ -z "$R_VERSION" ] || [ -z "$R_GEN" ]; then
+		upd_put error "" "The release has no valid gs40-update.txt"
+		return 1
+	fi
+	return 0
+}
+
+upd_check() {
+	if [ ! -f "$IMAGE_GEN_FILE" ]; then
+		upd_put unsupported "" "Only on the SD-card image (Pi OS: use pi-update.sh)"
+		return
+	fi
+	upd_put checking "" "Checking..."
+	upd_manifest || return
+	MYGEN=$(tr -d '\r\n ' < "$IMAGE_GEN_FILE")
+	case "$MYGEN" in ""|*[!0-9]*) MYGEN=0 ;; esac
+	if ! upd_newer "$R_VERSION" "$1"; then
+		upd_put uptodate "$R_VERSION" "Up to date"
+	elif [ "$R_GEN" -gt "$MYGEN" ]; then
+		upd_put full "$R_VERSION" "Full update: write the new SD image"
+	else
+		upd_put available "$R_VERSION" "New version $R_VERSION"
+	fi
+}
+
+upd_install() {
+	if [ ! -f "$IMAGE_GEN_FILE" ]; then
+		upd_put unsupported "" "Only on the SD-card image"
+		return
+	fi
+	upd_put installing "" "Checking..."
+	upd_manifest || return
+	MYGEN=$(tr -d '\r\n ' < "$IMAGE_GEN_FILE")
+	case "$MYGEN" in ""|*[!0-9]*) MYGEN=0 ;; esac
+	if ! upd_newer "$R_VERSION" "$1"; then
+		upd_put uptodate "$R_VERSION" "Up to date"
+		return
+	fi
+	if [ "$R_GEN" -gt "$MYGEN" ]; then
+		upd_put full "$R_VERSION" "Full update: write the new SD image"
+		return
+	fi
+	if [ -z "$R_SHA" ]; then
+		upd_put error "$R_VERSION" "The release has no checksum"
+		return
+	fi
+	if ! mountpoint -q /kegs; then
+		upd_put error "$R_VERSION" "The GS40 partition is not mounted"
+		return
+	fi
+	mkdir -p "$UPD_DIR" 2>/dev/null
+	rm -f "$UPD_DIR/gs40.new"
+	upd_put installing "$R_VERSION" "Downloading $R_VERSION..."
+	if ! upd_fetch gs40-pi4-aarch64 300 "$UPD_DIR/gs40.new"; then
+		rm -f "$UPD_DIR/gs40.new"
+		upd_put error "$R_VERSION" "Download failed"
+		return
+	fi
+	GOT=$(sha256sum "$UPD_DIR/gs40.new" | cut -d' ' -f1)
+	if [ "$GOT" != "$R_SHA" ]; then
+		rm -f "$UPD_DIR/gs40.new"
+		upd_put error "$R_VERSION" "Checksum mismatch, nothing installed"
+		return
+	fi
+	chmod 755 "$UPD_DIR/gs40.new"
+	if ! mv -f "$UPD_DIR/gs40.new" "$UPD_DIR/gs40"; then
+		upd_put error "$R_VERSION" "Could not write to the GS40 partition"
+		return
+	fi
+	rm -f "$UPD_DIR/gs40.bad"
+	echo "$R_VERSION" > "$UPD_DIR/version"
+	sync
+	upd_put installed "$R_VERSION" "Installed $R_VERSION - restart to use it"
+}
+
+upd_remove() {
+	rm -f "$UPD_DIR/gs40" "$UPD_DIR/gs40.new" "$UPD_DIR/gs40.bad" \
+							"$UPD_DIR/version"
+	sync
+	upd_put removed "" "Built-in version restored - restart"
+}
+
 case "$1" in
 status)		status ;;
 scan)		scan ;;
 connect)	connect "$2" "$3" ;;
 splash)		splash "$2" ;;
+update-check)	upd_check "$2" ;;
+update-install)	upd_install "$2" ;;
+update-remove)	upd_remove ;;
 smb)
 	case "$2" in
 	on)	smb_on "$3" ;;

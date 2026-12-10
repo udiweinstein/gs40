@@ -79,6 +79,17 @@ jobs:
         run: |
           mkdir dist
           xz -T0 -9 -c ../out/images/sdcard.img > dist/gs40-pi4-sdcard.img.xz
+          # For F4 > Software Update on a card that already has an image:
+          #  just the emulator, and a small file saying which version it
+          #  is and which image generation (buildroot/IMAGE_GEN) it needs
+          cp ../out/target/usr/bin/gs40 dist/gs40-pi4-aarch64
+          VERSION=$(sed -n 's/^const char g_kegs_fork_version_str\[\] = "\(.*\)";.*/\1/p' src/sim65816.c)
+          GEN=$(tr -d ' \r\n' < buildroot/IMAGE_GEN)
+          SHA=$(sha256sum dist/gs40-pi4-aarch64 | cut -d' ' -f1)
+          test -n "$VERSION" -a -n "$GEN" -a -n "$SHA"
+          printf 'VERSION=%s\nIMAGE_GEN=%s\nSHA256=%s\n' \
+            "$VERSION" "$GEN" "$SHA" > dist/gs40-update.txt
+          cat dist/gs40-update.txt
           ls -l dist
 
       - uses: actions/upload-artifact@v4
@@ -92,5 +103,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/gs40-pi4-sdcard.img.xz \
+            dist/gs40-pi4-aarch64 dist/gs40-update.txt \
             --title "KEGS for Raspberry Pi 4 ($GITHUB_REF_NAME)" \
             --notes "SD card image that boots straight into KEGS. See buildroot/README.md."
