@@ -351,7 +351,7 @@ upd_newer() {
 }
 
 upd_fetch() {
-	curl -fsSL --max-time "$2" -o "$3" "$UPD_BASE/$1"
+	curl -fsSL --max-time "$2" -o "$3" "$UPD_BASE/$1" 2>"$STATE/curl.err"
 }
 
 # The Pi has no battery clock: without a network time it says 1970, and
@@ -397,13 +397,16 @@ fix_clock() {
 
 # What a failed curl (exit code $1) means, in words that fit the F4 menu
 upd_curl_msg() {
+	# curl's own words ("curl: (60) SSL certificate problem: ..."), if any
+	detail=$(sed -n 's/^curl: ([0-9]*) //p' "$STATE/curl.err" 2>/dev/null |
+							head -n 1 | head -c 60)
 	case "$1" in
 	22) echo "No update files in the latest GitHub release yet" ;;
 	6|7) echo "No internet connection" ;;
 	28) echo "GitHub did not answer in time" ;;
 	35|51|58|59|60|77|83|90|91)
-		echo "Secure connection failed (Pi clock says $(date +%Y))" ;;
-	*) echo "Download failed (curl error $1)" ;;
+		echo "Secure connection failed ($1, clock $(date +%Y)): $detail" ;;
+	*) echo "Download failed ($1): $detail" ;;
 	esac
 }
 
