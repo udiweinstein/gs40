@@ -355,22 +355,44 @@ upd_fetch() {
 }
 
 # The Pi has no battery clock: without a network time it says 1970, and
-# every HTTPS certificate then looks "not yet valid".  Take the time from
-# the Date: header of a plain-HTTP answer from github.com (a wrong time
-# can only make the certificate check fail, never pass a fake one).
+# every HTTPS certificate then looks "not yet valid".  So, once per boot:
+#  1. never earlier than the day the image was built (/etc/gs40-build-date)
+#  2. then the real time from the Date: header of github.com (HTTPS with
+#     -k only for this header, else plain HTTP).  A wrong time can only
+#     make the certificate check of the real download fail, not pass a
+#     fake certificate.
+# Every step is logged in $STATE/kegs-net.err (see boot-log/net-log.txt).
 fix_clock() {
-	[ "$(date +%Y)" -ge 2025 ] 2>/dev/null && return 0
-	d=$(curl -sI --max-time 10 http://github.com 2>/dev/null |
-		sed -n 's/^[Dd][Aa][Tt][Ee]: *//p' | tr -d '\r' | head -1)
+	[ -f "$STATE/clock.ok" ] && return 0
+	if [ "$(date +%Y)" -lt 2025 ] 2>/dev/null &&
+					[ -f /etc/gs40-build-date ]; then
+		b=$(cat /etc/gs40-build-date)
+		echo "clock: was $(date +%F), setting to build date $b" >&2
+		as_root date -u -s "$b" >/dev/null || echo "clock: date -s failed" >&2
+	fi
+	d=
+	for url in https://github.com http://github.com; do
+		d=$(curl -skI --max-time 10 "$url" |
+			sed -n 's/^[Dd][Aa][Tt][Ee]: *//p' | tr -d '\r' | head -1)
+		[ -n "$d" ] && break
+		echo "clock: no Date header from $url" >&2
+	done
 	set -- $d		# Thu, 10 Dec 2026 15:23:53 GMT
-	[ -n "$5" ] || return 1
+	if [ -z "$5" ]; then
+		return 1
+	fi
 	case "$3" in
 	Jan) m=01 ;; Feb) m=02 ;; Mar) m=03 ;; Apr) m=04 ;; May) m=05 ;;
 	Jun) m=06 ;; Jul) m=07 ;; Aug) m=08 ;; Sep) m=09 ;; Oct) m=10 ;;
-	Nov) m=11 ;; Dec) m=12 ;; *) return 1 ;;
+	Nov) m=11 ;; Dec) m=12 ;; *) echo "clock: bad Date: $d" >&2; return 1 ;;
 	esac
 	case "$2" in ?) dd=0$2 ;; *) dd=$2 ;; esac
-	as_root date -u -s "$4-$m-$dd $5" >/dev/null 2>&1
+	echo "clock: setting to $4-$m-$dd $5 (from: $d)" >&2
+	if as_root date -u -s "$4-$m-$dd $5" >/dev/null; then
+		touch "$STATE/clock.ok"
+	else
+		echo "clock: date -s failed" >&2
+	fi
 }
 
 # What a failed curl (exit code $1) means, in words that fit the F4 menu

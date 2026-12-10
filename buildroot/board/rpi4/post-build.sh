@@ -24,3 +24,7 @@ tty1::respawn:/usr/bin/kegs-start' "${TARGET_DIR}/etc/inittab"
 #  GitHub release says which generation it needs; F4 > Software Update
 #  only installs it when this one is new enough (see README.md)
 cp "$(dirname "$0")/../../IMAGE_GEN" "${TARGET_DIR}/etc/gs40-image-gen"
+
+# The Pi has no battery clock: F4 > Software Update never sets the clock
+#  earlier than this (HTTPS certificates need a plausible date)
+date -u '+%Y-%m-%d %H:%M:%S' > "${TARGET_DIR}/etc/gs40-build-date"
