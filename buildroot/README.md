@@ -61,6 +61,16 @@ gets its address in the background, so start-up never waits for it.  Its output 
 messages and display status of the last start.  For debugging there is a root login (no password) on
 the serial port (GPIO 14/15, 115200 baud).
 
+## USB drive
+
+Plug a USB stick or disk into the Pi, then **F4 > Disk Configuration >
+USB drive** and press Enter: its first partition (FAT, exFAT, NTFS or
+ext4) is mounted on `/media/usb`.  Press Enter again before unplugging.
+To copy files with a program like YANC: in Disk Config pick a free slot,
+go to `/media/usb` (TAB edits the path) and press Cmd-Enter, which mounts
+the folder as a ProDOS volume (DynaPro, up to 32 MB).  Files copied to
+that volume appear on the USB drive as normal files.
+
 ## Updating from the F4 menu
 
 **F4 > Software Update** looks at the newest GitHub release of this

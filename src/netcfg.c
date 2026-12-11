@@ -669,6 +669,99 @@ cfg_upd_revert(int get_status)
 	return 0;
 }
 
+// ---- F4 Disk Configuration: "USB drive" ----------------------------------
+// Shows whether a USB drive is plugged in; Enter mounts it on /media/usb
+//  (and Enter again unmounts it, so it is safe to unplug).  kegs-net does
+//  the work (usb-status, usb-mount, usb-umount) and writes
+//  /tmp/kegs-net/usb (STATE=, DEV=, FS=, INFO=, MSG= lines).  Then pick
+//  the folder /media/usb for a drive in Disk Config (Cmd-Enter = DynaPro
+//  folder) and programs such as YANC can copy files to and from it.
+
+char	g_usb_state[16];
+char	g_usb_fs[16];
+char	g_usb_info[120];
+char	g_usb_msg[100];
+time_t	g_usb_last_req = 0;
+
+static void
+usb_update_status()
+{
+	char	line[256];
+	FILE	*f;
+	time_t	now;
+	int	len;
+
+	now = time(0);
+	if((now - g_usb_last_req) >= 2) {
+		g_usb_last_req = now;
+		net_run("usb-status", 0, 0, 0, 0);
+	}
+	g_usb_state[0] = 0;
+	g_usb_fs[0] = 0;
+	g_usb_info[0] = 0;
+	g_usb_msg[0] = 0;
+	f = fopen(NET_STATE_DIR "/usb", "r");
+	if(!f) {
+		return;
+	}
+	while(fgets(line, sizeof(line), f)) {
+		len = (int)strlen(line);
+		while(len && ((line[len-1] == '\n') || (line[len-1] == '\r'))) {
+			line[--len] = 0;
+		}
+		if(!strncmp(line, "STATE=", 6)) {
+			cfg_strncpy(g_usb_state, line + 6, sizeof(g_usb_state));
+		} else if(!strncmp(line, "FS=", 3)) {
+			cfg_strncpy(g_usb_fs, line + 3, sizeof(g_usb_fs));
+		} else if(!strncmp(line, "INFO=", 5)) {
+			cfg_strncpy(g_usb_info, line + 5, sizeof(g_usb_info));
+		} else if(!strncmp(line, "MSG=", 4)) {
+			cfg_strncpy(g_usb_msg, line + 4, sizeof(g_usb_msg));
+		}
+	}
+	fclose(f);
+}
+
+char *
+cfg_usb(int get_status)
+{
+	char	buf[240];
+
+	if(!get_status) {
+		usb_update_status();
+		if(!strcmp(g_usb_state, "mounted")) {
+			net_run("usb-umount", 0, 0, 0, 0);
+		} else if(!strcmp(g_usb_state, "present")) {
+			net_run("usb-mount", 0, 0, 0, 0);
+		}
+		g_usb_last_req = 0;
+		return 0;
+	}
+	usb_update_status();
+	if(!g_usb_state[0]) {
+		return net_dup("...");
+	}
+	if(!strcmp(g_usb_state, "working")) {
+		return net_dup("Working...");
+	}
+	if(!strcmp(g_usb_state, "mounted")) {
+		snprintf(buf, sizeof(buf), "On /media/usb (%s) - Enter to eject",
+								g_usb_fs);
+		return net_dup(buf);
+	}
+	if(!strcmp(g_usb_state, "present")) {
+		if(g_usb_msg[0]) {
+			snprintf(buf, sizeof(buf), "%s: %s", g_usb_info,
+								g_usb_msg);
+		} else {
+			snprintf(buf, sizeof(buf), "%s - Enter to mount",
+								g_usb_info);
+		}
+		return net_dup(buf);
+	}
+	return net_dup("No USB drive");
+}
+
 // Main menu title line: "IP address: 192.168.1.20 (wlan0)"
 //  (cfg_net_ip() remembers what it showed, so the menu can tell later
 //  whether the IP changed and the line needs drawing again)

@@ -114,6 +114,7 @@ char *cfg_net_smb_windows(int get_status);
 char *cfg_net_smb_mac(int get_status);
 char *cfg_net_ip(int get_status);
 char *cfg_net_ip_line(void);
+char *cfg_usb(int get_status);
 int cfg_net_ip_changed(void);
 char *cfg_upd_version(int get_status);
 char *cfg_upd_check(int get_status);

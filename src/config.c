@@ -185,6 +185,9 @@ Cfg_menu g_cfg_disk_menu[] = {
 { "s7d10= ", 0, 0, 0, CFGTYPE_DISK + 0x7090 },
 { "s7d11= ", 0, 0, 0, CFGTYPE_DISK + 0x70a0 },
 { "s7d12= ", 0, 0, 0, CFGTYPE_DISK + 0x70b0 },
+#ifdef __linux__
+{ "USB drive ", (void *)cfg_usb, 0, 0, CFGTYPE_FUNC },
+#endif
 { "", 0, 0, 0, 0 },
 { "Back to Main Config", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
 { 0, 0, 0, 0, 0 },
@@ -4941,6 +4944,15 @@ cfg_control_panel_update1()
 			if(cfg_net_ip_changed()) {
 				g_menu_redraw_needed = 1;
 			}
+		}
+	}
+	if((g_menuptr == g_cfg_disk_menu) && !g_cfg_edit_ptr &&
+					!(g_cfg_slotdrive & 0xfff)) {
+		// The "USB drive" line changes when a drive is plugged in
+		static int disk_redraw_count = 0;
+		if(++disk_redraw_count >= 30) {
+			disk_redraw_count = 0;
+			g_menu_redraw_needed = 1;
 		}
 	}
 	if(((g_menuptr == g_cfg_net_menu) || (g_menuptr == g_cfg_upd_menu) ||

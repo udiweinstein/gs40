@@ -20,6 +20,9 @@
 #                                    latest release; result in $STATE/update
 #   kegs-net update-install VERSION  download the new gs40 into /kegs/update
 #   kegs-net update-remove           go back to the gs40 inside the image
+#   kegs-net usb-status              write $STATE/usb (is a USB drive there?)
+#   kegs-net usb-mount               mount its first partition on /media/usb
+#   kegs-net usb-umount              sync and unmount it (safe to unplug)
 #   kegs-net boot SSID PASSWORD SMB DIR
 #                                    at KEGS start-up: join Wi-Fi (only
 #                                    without NetworkManager) and start
@@ -319,6 +322,116 @@ splash() {
 }
 
 
+# ---- USB drive -----------------------------------------------------------
+# F4 > Disk Configuration > "USB drive".  The first partition of the first
+# USB disk (/dev/sdX) is mounted on /media/usb (FAT, exFAT, NTFS or ext4).
+# $STATE/usb: STATE=none|present|mounted|working, DEV=, FS=, INFO=, MSG=
+USB_MNT=/media/usb
+SYS_BLOCK=${GS40_SYS_BLOCK:-/sys/block}
+PROC_MOUNTS=${GS40_PROC_MOUNTS:-/proc/mounts}
+
+# First partition of the first sd* disk (the disk itself if it has none)
+usb_dev() {
+	for d in "$SYS_BLOCK"/sd*; do
+		[ -d "$d" ] || continue
+		n=${d##*/}
+		for p in "$d/$n"[0-9]*; do
+			if [ -d "$p" ]; then
+				echo "${p##*/}"
+				return
+			fi
+		done
+		echo "$n"
+		return
+	done
+}
+
+# "Kingston DataTraveler 14.5GB" for a device name like sda1
+usb_info() {
+	disk=${1%%[0-9]*}
+	v=$(cat "$SYS_BLOCK/$disk/device/vendor" 2>/dev/null)
+	m=$(cat "$SYS_BLOCK/$disk/device/model" 2>/dev/null)
+	sectors=$(cat "$SYS_BLOCK/$disk/size" 2>/dev/null)
+	gb=$(awk -v s="${sectors:-0}" 'BEGIN { printf "%.1fGB", s * 512 / 1e9 }')
+	echo "$v $m $gb" | tr -s ' ' | sed 's/^ //'
+}
+
+usb_mounted_line() {
+	grep " $USB_MNT " "$PROC_MOUNTS" 2>/dev/null | head -n 1
+}
+
+usb_status() {
+	line=$(usb_mounted_line)
+	MSG=$(cat "$STATE/usb.err" 2>/dev/null | head -n 1)
+	if [ -n "$line" ]; then
+		set -- $line		# device mountpoint fstype ...
+		dev=${1#/dev/}
+		{
+			echo "STATE=mounted"
+			echo "DEV=$dev"
+			echo "FS=$3"
+			echo "INFO=$(usb_info "$dev")"
+			echo "MSG=$MSG"
+		} | put usb
+		return
+	fi
+	dev=$(usb_dev)
+	if [ -z "$dev" ]; then
+		{ echo "STATE=none"; echo "MSG=$MSG"; } | put usb
+	else
+		{
+			echo "STATE=present"
+			echo "DEV=$dev"
+			echo "INFO=$(usb_info "$dev")"
+			echo "MSG=$MSG"
+		} | put usb
+	fi
+}
+
+usb_mount() {
+	rm -f "$STATE/usb.err"
+	dev=$(usb_dev)
+	if [ -z "$dev" ]; then
+		echo "No USB drive" > "$STATE/usb.err"
+		usb_status
+		return
+	fi
+	if [ -n "$(usb_mounted_line)" ]; then
+		usb_status
+		return
+	fi
+	echo "STATE=working" | put usb
+	as_root mkdir -p "$USB_MNT"
+	ok=0
+	for fs in vfat exfat ntfs3 ext4; do
+		case "$fs" in
+		vfat)		o=rw,noatime,flush,umask=000 ;;
+		exfat|ntfs3)	o=rw,noatime,umask=000 ;;
+		*)		o=rw,noatime ;;
+		esac
+		if as_root mount -t "$fs" -o "$o" "/dev/$dev" "$USB_MNT"; then
+			ok=1
+			break
+		fi
+	done
+	if [ "$ok" != 1 ]; then
+		echo "Cannot mount (not FAT, exFAT, NTFS or ext4?)" > "$STATE/usb.err"
+	fi
+	usb_status
+}
+
+usb_umount() {
+	rm -f "$STATE/usb.err"
+	if [ -n "$(usb_mounted_line)" ]; then
+		echo "STATE=working" | put usb
+		sync
+		if ! as_root umount "$USB_MNT"; then
+			echo "In use: take the disk out of its slot in Disk Config, try again" > "$STATE/usb.err"
+		fi
+	fi
+	usb_status
+}
+
 # ---- Updates (SD-card image only) ---------------------------------------
 # The latest GitHub release has two files besides the SD image:
 #   gs40-update.txt   VERSION=..  IMAGE_GEN=..  SHA256=..
@@ -517,6 +630,9 @@ status)		status ;;
 scan)		scan ;;
 connect)	connect "$2" "$3" ;;
 splash)		splash "$2" ;;
+usb-status)	usb_status ;;
+usb-mount)	usb_mount ;;
+usb-umount)	usb_umount ;;
 update-check)	upd_check "$2" ;;
 update-install)	upd_install "$2" ;;
 update-remove)	upd_remove ;;
