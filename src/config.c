@@ -404,6 +404,21 @@ Cfg_menu g_cfg_adv_menu[] = {
 { 0, 0, 0, 0, 0 },
 };
 
+// Speed and memory
+Cfg_menu g_cfg_cpu_menu[] = {
+{ "CPU and Memory", g_cfg_cpu_menu, 0, 0, CFGTYPE_MENU },
+{ "Speed,0,Unlimited,1,1.0MHz,2,2.8MHz,3,8.0MHz (Zip)",
+		KNMP(g_limit_speed), CFGTYPE_INT },
+{ "ZipGS Speed,8,8MHz,16,16MHz,32,32MHz,64,64MHz,128,128MHz",
+		KNMP(g_zip_speed_mhz), CFGTYPE_INT },
+{ "Expansion Mem Size,0,0MB,0x100000,1MB,0x200000,2MB,0x300000,3MB,"
+	"0x400000,4MB,0x600000,6MB,0x800000,8MB,0xa00000,10MB,0xc00000,12MB,"
+	"0xe00000,14MB", KNMP(g_mem_size_exp), CFGTYPE_INT },
+{ "", 0, 0, 0, 0 },
+{ "Back to Main Config", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
+{ 0, 0, 0, 0, 0 },
+};
+
 Cfg_menu g_cfg_main_menu[] = {
 { "GS40 Configuration", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
 { "Disk Configuration", g_cfg_disk_menu, 0, 0, CFGTYPE_MENU },
@@ -417,13 +432,7 @@ Cfg_menu g_cfg_main_menu[] = {
 { "Network Configuration", g_cfg_net_menu, 0, 0, CFGTYPE_MENU },
 { "Software Update", g_cfg_upd_menu, 0, 0, CFGTYPE_MENU },
 #endif
-{ "Speed,0,Unlimited,1,1.0MHz,2,2.8MHz,3,8.0MHz (Zip)",
-		KNMP(g_limit_speed), CFGTYPE_INT },
-{ "ZipGS Speed,8,8MHz,16,16MHz,32,32MHz,64,64MHz,128,128MHz",
-		KNMP(g_zip_speed_mhz), CFGTYPE_INT },
-{ "Expansion Mem Size,0,0MB,0x100000,1MB,0x200000,2MB,0x300000,3MB,"
-	"0x400000,4MB,0x600000,6MB,0x800000,8MB,0xa00000,10MB,0xc00000,12MB,"
-	"0xe00000,14MB", KNMP(g_mem_size_exp), CFGTYPE_INT },
+{ "CPU and Memory", g_cfg_cpu_menu, 0, 0, CFGTYPE_MENU },
 { "Advanced", g_cfg_adv_menu, 0, 0, CFGTYPE_MENU },
 { "", 0, 0, 0, 0 },
 { "Save changes to config.kegs", (void *)config_write_config_kegs_file, 0, 0,
