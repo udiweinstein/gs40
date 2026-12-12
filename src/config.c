@@ -162,6 +162,7 @@ const char *g_kegs_default_paths[] = { "", "./", "${HOME}/",
 
 extern Cfg_menu g_cfg_main_menu[];
 extern Cfg_menu g_cfg_charrom_menu[];
+extern Cfg_menu g_cfg_adv_menu[];
 
 #define KNMP(a)		&a, #a, 0
 #define KNM(a)		&a, #a
@@ -247,7 +248,7 @@ Cfg_menu g_cfg_joystick_menu[] = {
 { "Invert Joystick,0,Normal operation,1,Left becomes right and up becomes down",
 		KNMP(g_invert_paddles), CFGTYPE_INT },
 { "", 0, 0, 0, 0 },
-{ "Back to Main Config", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
+{ "Back to Advanced", g_cfg_adv_menu, 0, 0, CFGTYPE_MENU },
 { 0, 0, 0, 0, 0 },
 };
 
@@ -315,7 +316,7 @@ Cfg_menu g_cfg_serial_menu[] = {
 { "  Serial Mask   ,0,Send full 8-bit data,1,Mask off high bit",
 		KNMP(g_serial_mask[1]), CFGTYPE_INT },
 { "", 0, 0, 0, 0 },
-{ "Back to Main Config", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
+{ "Back to Advanced", g_cfg_adv_menu, 0, 0, CFGTYPE_MENU },
 { 0, 0, 0, 0, 0 },
 };
 
@@ -387,6 +388,8 @@ Cfg_menu g_cfg_upd_menu[] = {
 // Rarely needed settings
 Cfg_menu g_cfg_adv_menu[] = {
 { "Advanced", g_cfg_adv_menu, 0, 0, CFGTYPE_MENU },
+{ "Joystick Configuration", g_cfg_joystick_menu, 0, 0, CFGTYPE_MENU },
+{ "Serial Port Configuration", g_cfg_serial_menu, 0, 0, CFGTYPE_MENU },
 { "Show Status lines,0,Disabled,1,Enabled", KNMP(g_status_enable), CFGTYPE_INT},
 { "Code Red Halts,0,Do not stop on bad accesses,1,Enter debugger on bad "
 		"accesses", KNMP(g_user_halt_bad), CFGTYPE_INT },
@@ -403,9 +406,7 @@ Cfg_menu g_cfg_adv_menu[] = {
 Cfg_menu g_cfg_main_menu[] = {
 { "GS40 Configuration", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
 { "Disk Configuration", g_cfg_disk_menu, 0, 0, CFGTYPE_MENU },
-{ "Joystick Configuration", g_cfg_joystick_menu, 0, 0, CFGTYPE_MENU },
 { "ROM Configuration", g_cfg_rom_menu, 0, 0, CFGTYPE_MENU },
-{ "Serial Port Configuration", g_cfg_serial_menu, 0, 0, CFGTYPE_MENU },
 #ifdef SDL_AUDIO
 { "Video and Sound Setting", g_cfg_video_menu, 0, 0, CFGTYPE_MENU },
 #else
