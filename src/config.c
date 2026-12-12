@@ -416,8 +416,6 @@ Cfg_menu g_cfg_main_menu[] = {
 { "Network Configuration", g_cfg_net_menu, 0, 0, CFGTYPE_MENU },
 { "Software Update", g_cfg_upd_menu, 0, 0, CFGTYPE_MENU },
 #endif
-{ "Auto-update config.kegs,0,Manual,1,Immediately",
-		KNMP(g_config_kegs_auto_update), CFGTYPE_INT },
 { "Speed,0,Unlimited,1,1.0MHz,2,2.8MHz,3,8.0MHz (Zip)",
 		KNMP(g_limit_speed), CFGTYPE_INT },
 { "ZipGS Speed,8,8MHz,16,16MHz,32,32MHz,64,64MHz,128,128MHz",
@@ -429,6 +427,8 @@ Cfg_menu g_cfg_main_menu[] = {
 { "", 0, 0, 0, 0 },
 { "Save changes to config.kegs", (void *)config_write_config_kegs_file, 0, 0,
 		CFGTYPE_FUNC },
+{ "Auto-update config.kegs,0,Manual,1,Immediately",
+		KNMP(g_config_kegs_auto_update), CFGTYPE_INT },
 { "", 0, 0, 0, 0 },
 { "Exit Config (or press F4)", (void *)cfg_exit, 0, 0, CFGTYPE_FUNC },
 { 0, 0, 0, 0, 0 },
