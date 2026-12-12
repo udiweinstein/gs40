@@ -73,7 +73,6 @@ extern word32 g_a2_screen_buffer_changed;
 extern int g_key_down;
 extern const char g_kegs_version_str[];
 extern const char g_kegs_fork_version_str[];
-extern const char g_gs40_version_str[];
 extern char *g_cfg_wifi_ssid;
 extern char *g_cfg_wifi_pass;
 extern int g_cfg_net_smb;
@@ -4756,13 +4755,13 @@ cfg_draw_menu()
 		{
 			char *ipline = cfg_net_ip_line();
 			cfg_printf("%s  v%s  (%.11s)\n%s\n", menuptr[0].str,
-				g_gs40_version_str, &g_compile_time[10],
+				g_kegs_fork_version_str, &g_compile_time[10],
 				ipline);
 			free(ipline);
 		}
 #else
 		cfg_printf("%s  v%s  (%.11s)\n\n", menuptr[0].str,
-			g_gs40_version_str, &g_compile_time[10]);
+			g_kegs_fork_version_str, &g_compile_time[10]);
 #endif
 	} else {
 		cfg_printf("%s\n\n", menuptr[0].str);

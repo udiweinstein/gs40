@@ -453,14 +453,20 @@ upd_put() {
 	} | put update
 }
 
-# Newer version?  "udi-3" vs "udi-2": compare the number after the last '-'
+# Is version $1 newer than $2?  Versions are dotted numbers ("1.4", "1.10");
+# a remote version that is not one (the old "udi-3") is never newer, a local
+# one that is not one counts as 0.
 upd_newer() {
-	rn=${1##*-}
-	ln=${2##*-}
-	case "$rn$ln" in
-	*[!0-9]*|"") [ "$1" != "$2" ] ;;
-	*) [ "$rn" -gt "$ln" ] ;;
-	esac
+	case "$1" in ""|*[!0-9.]*) return 1 ;; esac
+	case "$2" in ""|*[!0-9.]*) set -- "$1" 0 ;; esac
+	awk -v a="$1" -v b="$2" 'BEGIN {
+		n = split(a, x, "."); m = split(b, y, ".")
+		if (m > n) n = m
+		for (i = 1; i <= n; i++) {
+			if (x[i] + 0 > y[i] + 0) exit 0
+			if (x[i] + 0 < y[i] + 0) exit 1
+		}
+		exit 1 }'
 }
 
 upd_fetch() {

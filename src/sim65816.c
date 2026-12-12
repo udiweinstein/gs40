@@ -82,11 +82,10 @@ int	g_emul_6502_ind_page_cross_bug = 0;
 
 int	g_config_iwm_vbl_count = 0;
 const char g_kegs_version_str[] = "1.33";
-// Release id of Udi's KEGS fork: bump it when making a new release.  Software
-//  Update (F4) and the Pi release files (gs40-update.txt) compare these
-const char g_kegs_fork_version_str[] = "udi-3";
-// Version shown in the F4 config title
-const char g_gs40_version_str[] = "1.4";
+// GS40 version, a dotted number ("1.4", "1.10"): shown in the F4 config title.
+//  Bump it when making a new release.  Software Update (F4) and the Pi release
+//  file gs40-update.txt compare it as numbers (kegs-net.sh upd_newer)
+const char g_kegs_fork_version_str[] = "1.4";
 extern word32 g_basic_cont_arg;	// UDI: basic_ext.c
 
 dword64	g_last_vbl_dfcyc = 0;
