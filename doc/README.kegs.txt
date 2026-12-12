@@ -165,7 +165,7 @@ KEGS what disk images to use through the Configuration panel.  (If KEGS
 couldn't find a ROM file, you will be forced into the Configuration
 Panel mode until you select a valid ROM file).
 
-To select a ROM file, select "ROM File Selection" and then select your
+To select a ROM file, select "ROM Configuration" and then select your
 ROM file.  If you were not forced into the panel at startup, the KEGS
 found one and you can skip this step.
 

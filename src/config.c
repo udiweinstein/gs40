@@ -161,6 +161,7 @@ const char *g_kegs_default_paths[] = { "", "./", "${HOME}/",
 
 
 extern Cfg_menu g_cfg_main_menu[];
+extern Cfg_menu g_cfg_charrom_menu[];
 
 #define KNMP(a)		&a, #a, 0
 #define KNM(a)		&a, #a
@@ -175,16 +176,8 @@ Cfg_menu g_cfg_disk_menu[] = {
 { "", 0, 0, 0, 0 },
 { "s7d1 = ", 0, 0, 0, CFGTYPE_DISK + 0x7000 },
 { "s7d2 = ", 0, 0, 0, CFGTYPE_DISK + 0x7010 },
-{ "s7d3 = ", 0, 0, 0, CFGTYPE_DISK + 0x7020 },
-{ "s7d4 = ", 0, 0, 0, CFGTYPE_DISK + 0x7030 },
-{ "s7d5 = ", 0, 0, 0, CFGTYPE_DISK + 0x7040 },
-{ "s7d6 = ", 0, 0, 0, CFGTYPE_DISK + 0x7050 },
-{ "s7d7 = ", 0, 0, 0, CFGTYPE_DISK + 0x7060 },
-{ "s7d8 = ", 0, 0, 0, CFGTYPE_DISK + 0x7070 },
-{ "s7d9 = ", 0, 0, 0, CFGTYPE_DISK + 0x7080 },
-{ "s7d10= ", 0, 0, 0, CFGTYPE_DISK + 0x7090 },
-{ "s7d11= ", 0, 0, 0, CFGTYPE_DISK + 0x70a0 },
-{ "s7d12= ", 0, 0, 0, CFGTYPE_DISK + 0x70b0 },
+{ "", 0, 0, 0, 0 },
+{ "Disk images folder", KNMP(g_cfg_disks_dir), CFGTYPE_FILE },
 #ifdef __linux__
 { "USB drive ", (void *)cfg_usb, 0, 0, CFGTYPE_FUNC },
 #endif
@@ -259,8 +252,9 @@ Cfg_menu g_cfg_joystick_menu[] = {
 };
 
 Cfg_menu g_cfg_rom_menu[] = {
-{ "ROM File Selection", g_cfg_rom_menu, 0, 0, CFGTYPE_MENU },
+{ "ROM Configuration", g_cfg_rom_menu, 0, 0, CFGTYPE_MENU },
 { "ROM File", KNMP(g_cfg_rom_path), CFGTYPE_FILE },
+{ "Character ROM Selection", g_cfg_charrom_menu, 0, 0, CFGTYPE_MENU },
 { "", 0, 0, 0, 0 },
 { "Back to Main Config", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
 { 0, 0, 0, 0, 0 },
@@ -289,7 +283,7 @@ Cfg_menu g_cfg_charrom_menu[] = {
 	"30,0x1e Esperanto Enhanced,31,0x1f Videx Enhanced",
 	KNMP(g_cfg_charrom_pos), CFGTYPE_INT },
 { "", 0, 0, 0, 0 },
-{ "Back to Main Config", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
+{ "Back to ROM Configuration", g_cfg_rom_menu, 0, 0, CFGTYPE_MENU },
 { 0, 0, 0, 0, 0 },
 };
 
@@ -390,13 +384,27 @@ Cfg_menu g_cfg_upd_menu[] = {
 };
 #endif
 
+// Rarely needed settings
+Cfg_menu g_cfg_adv_menu[] = {
+{ "Advanced", g_cfg_adv_menu, 0, 0, CFGTYPE_MENU },
+{ "Show Status lines,0,Disabled,1,Enabled", KNMP(g_status_enable), CFGTYPE_INT},
+{ "Code Red Halts,0,Do not stop on bad accesses,1,Enter debugger on bad "
+		"accesses", KNMP(g_user_halt_bad), CFGTYPE_INT },
+{ "Enable Text Page 2 Shadow,0,Disabled on ROM 01 (matches real hardware),"
+	"1,Enabled on ROM 01 and 03",
+		KNMP(g_user_page2_shadow), CFGTYPE_INT },
+{ "Swap Command/Option keys,0,Disabled,1,Swapped",
+				KNMP(g_adb_swap_command_option), CFGTYPE_INT },
+{ "", 0, 0, 0, 0 },
+{ "Back to Main Config", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
+{ 0, 0, 0, 0, 0 },
+};
+
 Cfg_menu g_cfg_main_menu[] = {
 { "GS40 Configuration", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
 { "Disk Configuration", g_cfg_disk_menu, 0, 0, CFGTYPE_MENU },
-{ "Disk images folder", KNMP(g_cfg_disks_dir), CFGTYPE_FILE },
 { "Joystick Configuration", g_cfg_joystick_menu, 0, 0, CFGTYPE_MENU },
-{ "ROM File Selection", g_cfg_rom_menu, 0, 0, CFGTYPE_MENU },
-{ "Character ROM Selection", g_cfg_charrom_menu, 0, 0, CFGTYPE_MENU },
+{ "ROM Configuration", g_cfg_rom_menu, 0, 0, CFGTYPE_MENU },
 { "Serial Port Configuration", g_cfg_serial_menu, 0, 0, CFGTYPE_MENU },
 #ifdef SDL_AUDIO
 { "Video and Sound Setting", g_cfg_video_menu, 0, 0, CFGTYPE_MENU },
@@ -416,14 +424,7 @@ Cfg_menu g_cfg_main_menu[] = {
 { "Expansion Mem Size,0,0MB,0x100000,1MB,0x200000,2MB,0x300000,3MB,"
 	"0x400000,4MB,0x600000,6MB,0x800000,8MB,0xa00000,10MB,0xc00000,12MB,"
 	"0xe00000,14MB", KNMP(g_mem_size_exp), CFGTYPE_INT },
-{ "Show Status lines,0,Disabled,1,Enabled", KNMP(g_status_enable), CFGTYPE_INT},
-{ "Code Red Halts,0,Do not stop on bad accesses,1,Enter debugger on bad "
-		"accesses", KNMP(g_user_halt_bad), CFGTYPE_INT },
-{ "Enable Text Page 2 Shadow,0,Disabled on ROM 01 (matches real hardware),"
-	"1,Enabled on ROM 01 and 03",
-		KNMP(g_user_page2_shadow), CFGTYPE_INT },
-{ "Swap Command/Option keys,0,Disabled,1,Swapped",
-				KNMP(g_adb_swap_command_option), CFGTYPE_INT },
+{ "Advanced", g_cfg_adv_menu, 0, 0, CFGTYPE_MENU },
 { "", 0, 0, 0, 0 },
 { "Save changes to config.kegs", (void *)config_write_config_kegs_file, 0, 0,
 		CFGTYPE_FUNC },
