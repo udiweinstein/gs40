@@ -14,6 +14,7 @@
 #   kegs-net connect SSID [PASSWORD] join a Wi-Fi network
 #   kegs-net smb on DIR | off        start/stop sharing DIR as "disks"
 #   kegs-net splash 1|0              Raspberry Pi 4: hide (1) or show (0)
+#   kegs-net splash-sync 1|0         same, only if the board does not match yet
 #                                    the bootloader screen (EEPROM setting
 #                                    DISABLE_HDMI); result in $STATE/eeprom
 #   kegs-net update-check VERSION    SD-card image only: ask GitHub for the
@@ -321,6 +322,18 @@ splash() {
 	fi
 }
 
+# At start-up: make the board's bootloader match the F4 setting ($1 = 1 hide,
+#  0 show).  A new Pi 4 has the default EEPROM, so the setting is installed
+#  by the first start; nothing happens when it already matches or when the
+#  current setting cannot be read.
+splash_sync() {
+	have rpi-eeprom-config || return
+	cur=$(as_root rpi-eeprom-config 2>/dev/null) || return
+	[ -n "$cur" ] || return
+	now=$(echo "$cur" | sed -n 's/^DISABLE_HDMI=//p' | tail -1)
+	[ "${now:-0}" = "$1" ] && return
+	splash "$1"
+}
 
 # ---- USB drive -----------------------------------------------------------
 # F4 > Disk Configuration > "USB drive".  The first partition of the first
@@ -636,6 +649,7 @@ status)		status ;;
 scan)		scan ;;
 connect)	connect "$2" "$3" ;;
 splash)		splash "$2" ;;
+splash-sync)	splash_sync "$2" ;;
 usb-status)	usb_status ;;
 usb-mount)	usb_mount ;;
 usb-umount)	usb_umount ;;

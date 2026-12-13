@@ -330,8 +330,6 @@ Cfg_menu g_cfg_video_menu[] = {
 		KNMP(g_video_line_update_interval), CFGTYPE_INT },
 { "Dump text screen to file", (void *)cfg_text_screen_dump, 0, 0, CFGTYPE_FUNC},
 #ifdef __linux__
-{ "Disable splash,0,No,1,Yes", KNMP(g_cfg_disable_splash), CFGTYPE_INT },
-{ "  ", (void *)cfg_splash_status, 0, 0, CFGTYPE_FUNC },
 #endif
 #ifdef SDL_AUDIO
 { "", 0, 0, 0, 0 },
@@ -398,6 +396,10 @@ Cfg_menu g_cfg_adv_menu[] = {
 		KNMP(g_user_page2_shadow), CFGTYPE_INT },
 { "Swap Command/Option keys,0,Disabled,1,Swapped",
 				KNMP(g_adb_swap_command_option), CFGTYPE_INT },
+#ifdef __linux__
+{ "Pi boot screen,0,Show,1,Hide", KNMP(g_cfg_disable_splash), CFGTYPE_INT },
+{ "  ", (void *)cfg_splash_status, 0, 0, CFGTYPE_FUNC },
+#endif
 { "", 0, 0, 0, 0 },
 { "Back to Main Config", g_cfg_main_menu, 0, 0, CFGTYPE_MENU },
 { 0, 0, 0, 0, 0 },

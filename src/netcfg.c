@@ -24,7 +24,7 @@
 char	*g_cfg_wifi_ssid = "";
 char	*g_cfg_wifi_pass = "";
 int	g_cfg_net_smb = 0;
-int	g_cfg_disable_splash = 0;	// Raspberry Pi 4 bootloader screen
+int	g_cfg_disable_splash = 1;	// Raspberry Pi 4 bootloader screen
 
 #ifdef __linux__
 
@@ -221,6 +221,8 @@ cfg_net_boot()
 	unlink(NET_STATE_DIR "/scan");
 	net_run("boot", g_cfg_wifi_ssid, g_cfg_wifi_pass,
 				g_cfg_net_smb ? "1" : "0", dir);
+	// A new Pi 4 has the default bootloader: hide/show its screen as set
+	net_run("splash-sync", g_cfg_disable_splash ? "1" : "0", 0, 0, 0);
 }
 
 // The SMB On/Off line changed
